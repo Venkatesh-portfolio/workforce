@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { query, withTransaction } from '../config/db';
 import { Membership, MembershipTier } from '../types';
 import { AuditService } from './AuditService';
@@ -59,11 +60,29 @@ export class MembershipService {
     orderId: string;
     paymentReference: string;
     targetTier: 'PRO_EMPLOYER';
+    signature?: string;
   }): Promise<Membership> {
     const { userId, orderId, paymentReference, targetTier } = params;
 
     if (!paymentReference || !orderId) {
       throw new Error('Valid orderId and paymentReference are required for activation.');
+    }
+
+    // Server-side verification. Demo mode is refused in production; Razorpay requires a valid HMAC signature.
+    const gateway = process.env.PAYMENT_GATEWAY || 'demo';
+    let mode = 'TEST_SANDBOX';
+    if (gateway === 'razorpay') {
+      const secret = process.env.RAZORPAY_KEY_SECRET;
+      if (!secret || !params.signature) throw new Error('Payment signature verification failed.');
+      const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentReference}`).digest('hex');
+      const a = Buffer.from(expected);
+      const b = Buffer.from(String(params.signature));
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) throw new Error('Payment signature verification failed.');
+      mode = 'LIVE_RAZORPAY';
+    } else if (process.env.NODE_ENV === 'production') {
+      throw new Error('Payments are not enabled yet. No membership was activated.');
+    } else if (!/^DEMO-/.test(paymentReference)) {
+      throw new Error('Demo mode accepts only DEMO- payment references.');
     }
 
     return await withTransaction(async (client) => {
@@ -97,7 +116,7 @@ export class MembershipService {
         tier: targetTier,
         payment_reference: paymentReference,
         order_id: orderId,
-        mode: 'TEST_SANDBOX',
+        mode,
       });
 
       return membership;

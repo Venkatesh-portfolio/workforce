@@ -4,22 +4,30 @@ import { TelephoneController } from '../controllers/telephone.controller';
 
 const router = Router();
 
+// Simulation endpoints are open only outside production or when the provider is the simulator.
+const simulationGuard = (req: any, res: any, next: any) => {
+  if (process.env.NODE_ENV === 'production' && (process.env.TELEPHONE_PROVIDER || 'simulation') !== 'simulation') {
+    return res.status(403).json({ error: 'Simulation is disabled in production with a live telephony provider.' });
+  }
+  next();
+};
+
 // ==========================================
 // TELEPHONE SIMULATION ENDPOINTS
 // Models real cellular / basic phone calling WORKFORCE hotline
 // ==========================================
 
 // Worker dials WORKFORCE hotline
-router.post('/simulate/incoming', TelephoneController.simulateIncomingCall);
+router.post('/simulate/incoming', simulationGuard, TelephoneController.simulateIncomingCall);
 
 // Worker presses DTMF digit (1=Accept, 2=Reject, 3=Next, 9=Repeat, 0=End)
-router.post('/simulate/dtmf', TelephoneController.simulateDtmf);
-router.post('/simulate/keypad', TelephoneController.simulateDtmf); // Backward compatibility alias
+router.post('/simulate/dtmf', simulationGuard, TelephoneController.simulateDtmf);
+router.post('/simulate/keypad', simulationGuard, TelephoneController.simulateDtmf); // Backward compatibility alias
 
 // ==========================================
 // OUTBOUND WORKER CALL FLOW (Employer -> Worker)
 // ==========================================
-router.post('/call-worker', TelephoneController.callWorker);
+router.post('/call-worker', authenticate, requireRole('EMPLOYER', 'ADMIN'), TelephoneController.callWorker);
 
 // ==========================================
 // TELEPHONY PROVIDER STATUS
@@ -43,7 +51,7 @@ router.post('/webhook/status', TelephoneController.webhookStatus);
 // ==========================================
 // WORKER VOICE SETTINGS & HISTORY
 // ==========================================
-router.get('/workers', TelephoneController.getSimulatableWorkers);
+router.get('/workers', simulationGuard, TelephoneController.getSimulatableWorkers);
 
 router.get(
   '/worker/settings',

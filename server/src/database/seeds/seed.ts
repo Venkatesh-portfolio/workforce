@@ -90,6 +90,15 @@ async function seed() {
       [adminId, JSON.stringify({ role: 'ADMIN', email: 'admin@workforce.local' })]
     );
 
+    // 3b. Demo Super Admin (founder) account — development/staging only
+    const superHash = await bcrypt.hash('FounderPass123!', 10);
+    await client.query(
+      `INSERT INTO users (email, phone, password_hash, role, status)
+       VALUES ($1, $2, $3, 'SUPER_ADMIN', 'ACTIVE')
+       ON CONFLICT (email) DO UPDATE SET password_hash = $3, role = 'SUPER_ADMIN', status = 'ACTIVE';`,
+      ['founder@workforce.local', '+919876543200', superHash]
+    );
+
     // 4. Employers
     console.log('[Seed] Inserting employers...');
     const employersData = [
@@ -400,4 +409,8 @@ async function seed() {
   }
 }
 
+if (process.env.NODE_ENV === 'production') {
+  console.error('[Seed] Refusing to seed demo accounts in production.');
+  process.exit(1);
+}
 seed().catch(() => process.exit(1));

@@ -1,5 +1,6 @@
 import { query } from '../config/db';
 import { MatchResult } from '../types';
+import { SettingsService } from './SettingsService';
 
 // Haversine distance in kilometers
 function calculateHaversineDistance(
@@ -176,12 +177,14 @@ export class MatchingService {
     }
 
     // Weighted Total Score Calculation (Section 11)
+    // Weights are configurable by SUPER_ADMIN (defaults 40/20/15/10/15)
+    const w = await SettingsService.get('matching_weights');
     const totalScore =
-      skillScore * 0.4 +
-      locationScore * 0.2 +
-      availabilityScore * 0.15 +
-      wageScore * 0.1 +
-      experienceScore * 0.15;
+      skillScore * w.skills +
+      locationScore * w.location +
+      availabilityScore * w.availability +
+      wageScore * w.wage +
+      experienceScore * w.experience;
 
     const totalPercentage = Math.round(totalScore * 100);
 
@@ -239,7 +242,9 @@ export class MatchingService {
    * Evaluates all eligible workers for a given job and returns ordered matches
    */
   static async getMatchesForJob(jobId: string): Promise<MatchResult[]> {
-    const workersRes = await query(`SELECT user_id FROM workers;`);
+    const workersRes = await query(
+      `SELECT w.user_id FROM workers w JOIN users u ON u.id = w.user_id WHERE u.status = 'ACTIVE';`
+    );
     const results: MatchResult[] = [];
 
     for (const w of workersRes.rows) {

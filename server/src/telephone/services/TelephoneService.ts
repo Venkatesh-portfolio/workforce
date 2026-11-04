@@ -606,7 +606,7 @@ export class TelephoneService {
   static async getWorkerVoiceSettings(workerId: string) {
     const res = await query(
       `SELECT u.phone, w.voice_enabled, w.voice_job_alerts, w.callback_enabled,
-              w.voice_pin, w.preferred_call_window_start, w.preferred_call_window_end,
+              (w.voice_pin IS NOT NULL) AS has_voice_pin, w.preferred_call_window_start, w.preferred_call_window_end,
               w.consent_status, w.consent_timestamp, w.last_call_at, w.languages
        FROM workers w
        JOIN users u ON w.user_id = u.id

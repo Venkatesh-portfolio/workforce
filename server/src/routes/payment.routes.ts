@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate, AuthRequest } from '../middleware/auth';
+import { authenticate, AuthRequest, requireRole } from '../middleware/auth';
 import { PaymentService } from '../services/PaymentService';
 
 const router = Router();
@@ -18,7 +18,7 @@ router.get('/', authenticate, async (req: AuthRequest, res) => {
 });
 
 // Confirm demo payment (Employer)
-router.post('/:id/confirm', authenticate, async (req: AuthRequest, res) => {
+router.post('/:id/confirm', authenticate, requireRole('EMPLOYER'), async (req: AuthRequest, res) => {
   try {
     const payment = await PaymentService.confirmPayment(req.params.id, req.user!.id);
     res.json({

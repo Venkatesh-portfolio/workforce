@@ -1,11 +1,9 @@
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { query, withTransaction } from '../config/db';
 import { User, UserRole } from '../types';
 import { AuditService } from './AuditService';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'workforce-dev-jwt-secret-key-super-secure-2026!';
-const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
+import { SessionService } from './SessionService';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -79,7 +77,7 @@ export class AuthService {
     languages?: string[];
   }): Promise<{ user: User; token: string }> {
     // Non-negotiable: Admin must NOT be freely selectable through public signup
-    if (data.role === 'ADMIN') {
+    if (['ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
       throw new Error('ADMIN role cannot be selected via public registration.');
     }
 
@@ -99,8 +97,8 @@ export class AuthService {
     }
 
     // Password validation
-    if (!data.password || data.password.length < 6) {
-      throw new Error('Password must be at least 6 characters.');
+    if (!data.password || data.password.length < 8) {
+      throw new Error('Password must be at least 8 characters.');
     }
 
     // Confirm password validation
@@ -194,11 +192,7 @@ export class AuthService {
         phone_masked: this.maskIdentifier(phoneNormalized),
       });
 
-      const token = jwt.sign(
-        { id: user.id, email: user.email, role: user.role },
-        JWT_SECRET,
-        { expiresIn: JWT_EXPIRES_IN } as any
-      );
+      const token = SessionService.signAccess(user);
 
       return { user, token };
     });
@@ -301,11 +295,7 @@ export class AuthService {
       last_login: userRow.last_login,
     };
 
-    const token = jwt.sign(
-      { id: user.id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRES_IN } as any
-    );
+    const token = SessionService.signAccess(user);
 
     return { user, profile, token };
   }

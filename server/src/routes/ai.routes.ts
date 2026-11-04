@@ -19,7 +19,7 @@ router.post('/assistant/chat', authenticate, async (req: AuthRequest, res) => {
 
     const response = await AIAssistantService.handleConversation({
       userId: req.user!.id,
-      role: req.user!.role,
+      role: (req.user!.role === 'SUPER_ADMIN' ? 'ADMIN' : req.user!.role) as any,
       message,
       language: language || 'en',
       contextState,

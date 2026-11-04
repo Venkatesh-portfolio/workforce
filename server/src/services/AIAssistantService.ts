@@ -419,7 +419,7 @@ export class AIAssistantService {
         agentRole: 'WORKER_ASSISTANT',
         toolName: 'EXECUTE_ACCEPT_OFFER',
         inputParams: { offerId },
-        outputResult: { bookingId: booking.id },
+        outputResult: { bookingId: booking.booking?.id },
         status: 'COMPLETED',
         approvedBy: workerId,
       });

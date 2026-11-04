@@ -32,7 +32,7 @@ export function authRateLimiter(options: {
 
   return (req: Request, res: Response, next: NextFunction): void => {
     // In test environment, skip rate limiting to avoid blocking automated tests
-    if (process.env.NODE_ENV === 'test' || req.headers['x-test-bypass-ratelimit']) {
+    if (process.env.NODE_ENV === 'test') {
       return next();
     }
 

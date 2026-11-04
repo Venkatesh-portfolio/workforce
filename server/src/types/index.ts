@@ -1,4 +1,4 @@
-export type UserRole = 'WORKER' | 'EMPLOYER' | 'ADMIN';
+export type UserRole = 'WORKER' | 'EMPLOYER' | 'ADMIN' | 'SUPER_ADMIN' | 'RECRUITMENT_PARTNER';
 export type UserStatus = 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
 
 export interface User {

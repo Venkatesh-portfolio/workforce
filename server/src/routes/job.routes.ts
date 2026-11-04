@@ -2,6 +2,9 @@ import { Router } from 'express';
 import { authenticate, AuthRequest, requireRole } from '../middleware/auth';
 import { AIJobParser } from '../services/AIJobParser';
 import { JobService } from '../services/JobService';
+import { DispatchService } from '../services/DispatchService';
+import { SettingsService } from '../services/SettingsService';
+import { JobDescriptionService } from '../services/JobDescriptionService';
 
 const router = Router();
 
@@ -20,12 +23,27 @@ router.post('/parse-nl', authenticate, requireRole('EMPLOYER'), async (req, res)
   }
 });
 
+// AI-assisted job description writer (configured AI provider or labelled template fallback)
+router.post('/generate-description', authenticate, requireRole('EMPLOYER'), async (req, res) => {
+  try {
+    res.json(await JobDescriptionService.generate(req.body || {}));
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // Create Job
 router.post('/', authenticate, requireRole('EMPLOYER'), async (req: AuthRequest, res) => {
   try {
     const employerId = req.user!.id;
     const job = await JobService.createJob(employerId, req.body);
-    res.status(201).json(job);
+    // Trigger the dispatch engine (matching → offers → realtime alerts) unless the employer opted out
+    const cfg = await SettingsService.get('dispatch');
+    let dispatch: any = null;
+    if (cfg.auto_dispatch && req.body.auto_dispatch !== false) {
+      dispatch = await DispatchService.dispatchJob(job.id).catch((e) => ({ dispatched: 0, reason: e.message }));
+    }
+    res.status(201).json({ ...job, dispatch });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }

@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { query } from '../config/db';
+import { getJwtSecret } from '../config/env';
 import { UserRole, UserStatus } from '../types';
 
 export interface AuthRequest extends Request {
@@ -13,7 +14,6 @@ export interface AuthRequest extends Request {
   };
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'workforce-dev-jwt-secret-key-super-secure-2026!';
 
 export async function authenticate(
   req: AuthRequest,
@@ -28,7 +28,7 @@ export async function authenticate(
 
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as {
+    const decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as {
       id: string;
       email: string;
       role: UserRole;
@@ -65,13 +65,19 @@ export function requireRole(...roles: UserRole[]) {
       return;
     }
 
-    if (!roles.includes(req.user.role)) {
+    // SUPER_ADMIN inherits every ADMIN permission
+    const allowed = roles.includes(req.user.role) || (req.user.role === 'SUPER_ADMIN' && roles.includes('ADMIN'));
+    if (!allowed) {
       res.status(403).json({
-        error: `Access forbidden. Requires role: ${roles.join(' or ')} (Current: ${req.user.role}).`,
+        error: `Access forbidden. Requires role: ${roles.join(' or ')}.`,
       });
       return;
     }
 
     next();
   };
+}
+
+export function isStaff(role: string) {
+  return role === 'ADMIN' || role === 'SUPER_ADMIN';
 }

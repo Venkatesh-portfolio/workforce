@@ -10,15 +10,19 @@
     "db:init": "tsx src/database/init-db.ts",
     "db:migrate": "tsx src/database/migrations/run-migration.ts",
     "db:seed": "tsx src/database/seeds/seed.ts",
-    "test:db": "tsx src/database/test-connection.ts"
+    "test:db": "tsx src/database/test-connection.ts",
+    "test:e2e": "tsx src/tests/e2e.test.ts",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.21.0",
+    "helmet": "^8.3.0",
     "jsonwebtoken": "^9.0.2",
     "pg": "^8.13.0",
+    "socket.io": "^4.8.4",
     "zod": "^3.23.8"
   },
   "devDependencies": {

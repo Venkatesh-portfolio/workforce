@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { authenticate, AuthRequest, requireRole } from '../middleware/auth';
 import { OfferService } from '../services/OfferService';
+import { DispatchService } from '../services/DispatchService';
 
 const router = Router();
 
@@ -25,6 +26,7 @@ router.post('/send', authenticate, requireRole('EMPLOYER'), async (req: AuthRequ
 router.post('/:id/accept', authenticate, requireRole('WORKER'), async (req: AuthRequest, res) => {
   try {
     const result = await OfferService.acceptOffer(req.params.id, req.user!.id);
+    await DispatchService.onOfferAccepted(result.booking.job_id, result.booking.employer_id).catch(() => {});
     res.json(result);
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -35,6 +37,7 @@ router.post('/:id/accept', authenticate, requireRole('WORKER'), async (req: Auth
 router.post('/:id/reject', authenticate, requireRole('WORKER'), async (req: AuthRequest, res) => {
   try {
     const result = await OfferService.rejectOffer(req.params.id, req.user!.id);
+    DispatchService.onOfferRejected(req.params.id).catch(() => {});
     res.json(result);
   } catch (err: any) {
     res.status(400).json({ error: err.message });

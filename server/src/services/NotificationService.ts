@@ -1,4 +1,5 @@
 import { query } from '../config/db';
+import { emitToUser } from '../realtime/socket';
 import { Notification } from '../types';
 
 export class NotificationService {
@@ -8,12 +9,21 @@ export class NotificationService {
     message: string,
     relatedId?: string
   ): Promise<Notification> {
+    // Duplicate prevention: identical type+related item within 60s is not re-sent
+    if (relatedId) {
+      const dup = await query(
+        `SELECT * FROM notifications WHERE user_id = $1 AND type = $2 AND related_id = $3 AND created_at > NOW() - INTERVAL '60 seconds' LIMIT 1;`,
+        [userId, type, relatedId]
+      );
+      if (dup.rowCount) return dup.rows[0];
+    }
     const res = await query(
       `INSERT INTO notifications (user_id, type, message, related_id, read)
        VALUES ($1, $2, $3, $4, false)
        RETURNING *;`,
       [userId, type, message, relatedId || null]
     );
+    emitToUser(userId, 'notification', res.rows[0]);
     return res.rows[0];
   }
 

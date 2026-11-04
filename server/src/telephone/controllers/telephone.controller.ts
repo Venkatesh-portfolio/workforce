@@ -104,7 +104,8 @@ export class TelephoneController {
    */
   private static verifyWebhookSecret(req: Request): boolean {
     const secret = process.env.EXOTEL_WEBHOOK_SECRET;
-    if (!secret) return true; // If no secret configured, allow request
+    // Without a secret, webhooks are accepted only outside production
+    if (!secret) return process.env.NODE_ENV !== 'production';
 
     const token =
       req.query.token ||
@@ -112,7 +113,9 @@ export class TelephoneController {
       req.headers['x-webhook-secret'] ||
       (req.body && req.body.token);
 
-    return token === secret;
+    const a = Buffer.from(String(token || ''));
+    const b = Buffer.from(secret);
+    return a.length === b.length && require('crypto').timingSafeEqual(a, b);
   }
 
   /**
