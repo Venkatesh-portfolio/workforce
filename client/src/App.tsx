@@ -18,6 +18,10 @@ import { PublicLayout } from './components/layout/PublicLayout';
 import { WorkerShell } from './components/layout/WorkerShell';
 import { EmployerShell } from './components/layout/EmployerShell';
 import { AdminShell } from './components/layout/AdminShell';
+import { ContentPage, PAGES } from './pages/public/ContentPages';
+import { FindJobsPublic, FindWorkersPublic } from './pages/public/FindJobsPublic';
+import { SuperAdminDashboard } from './pages/SuperAdminDashboard';
+import { AccountSettings, SupportCenter } from './pages/SupportCenter';
 
 // ProtectedRoute component
 const ProtectedRoute: React.FC<{ children: React.ReactNode; allowedRoles?: string[] }> = ({ children, allowedRoles }) => {
@@ -54,6 +58,14 @@ export const App: React.FC = () => (
             <Route path="/register" element={<Register />} />
             <Route path="/ivr" element={<IVRSimulator />} />
             <Route path="/telephone" element={<IVRSimulator />} />
+            <Route path="/jobs" element={<FindJobsPublic />} />
+            <Route path="/find-workers" element={<FindWorkersPublic />} />
+            {Object.keys(PAGES).map((slug) => (
+              <Route key={slug} path={`/${slug}`} element={<ContentPage slug={slug} />} />
+            ))}
+            <Route path="/support" element={<ProtectedRoute><SupportCenter /></ProtectedRoute>} />
+            <Route path="/account" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
+            <Route path="/superadmin" element={<ProtectedRoute allowedRoles={['SUPER_ADMIN']}><SuperAdminDashboard /></ProtectedRoute>} />
           </Route>
 
           {/* Worker routes with mobile layout */}
@@ -88,7 +100,7 @@ export const App: React.FC = () => (
 
           {/* Admin routes with admin layout */}
           <Route path="/admin" element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
+            <ProtectedRoute allowedRoles={['ADMIN', 'SUPER_ADMIN']}>
               <AdminShell />
             </ProtectedRoute>
           }>

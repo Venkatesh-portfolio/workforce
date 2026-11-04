@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { api, getAuthToken, setAuthToken } from '../api';
+import { api, getAuthToken, refreshSession, setAuthToken } from '../api';
 
 export interface User {
   id: string;
   email: string;
   phone: string;
-  role: 'WORKER' | 'EMPLOYER' | 'ADMIN';
+  role: 'WORKER' | 'EMPLOYER' | 'ADMIN' | 'SUPER_ADMIN' | 'RECRUITMENT_PARTNER';
   status: 'ACTIVE' | 'SUSPENDED' | 'PENDING_VERIFICATION';
   created_at: string;
 }
@@ -15,6 +15,7 @@ interface AuthContextType {
   profile: any | null;
   loading: boolean;
   login: (identifier: string, pass: string) => Promise<void>;
+  loginWithOtp: (challengeId: string, code: string) => Promise<void>;
   register: (data: any) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
@@ -28,6 +29,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState<boolean>(true);
 
   const refreshUser = async () => {
+    // Access token is short-lived; try a silent refresh via the HttpOnly cookie
+    if (!getAuthToken()) await refreshSession();
     const token = getAuthToken();
     if (!token) {
       setUser(null);
@@ -60,6 +63,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setProfile(res.profile);
   };
 
+  const loginWithOtp = async (challengeId: string, code: string) => {
+    const res = await api.verifyOtp(challengeId, code);
+    setAuthToken(res.token);
+    setUser(res.user);
+    setProfile(res.profile);
+  };
+
   const register = async (data: any) => {
     const res = await api.register(data);
     setAuthToken(res.token);
@@ -69,6 +79,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
+    api.logout().catch(() => {});
     setAuthToken(null);
     setUser(null);
     setProfile(null);
@@ -76,7 +87,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, login, register, logout, refreshUser }}
+      value={{ user, profile, loading, login, loginWithOtp, register, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

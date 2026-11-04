@@ -12,7 +12,27 @@ export function setAuthToken(token: string | null) {
   }
 }
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+let refreshInFlight: Promise<boolean> | null = null;
+
+/** Rotates the refresh token (HttpOnly cookie). Single-flight so parallel 401s don't trigger reuse detection. */
+export function refreshSession(): Promise<boolean> {
+  if (!refreshInFlight) {
+    refreshInFlight = fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
+      .then(async (r) => {
+        if (!r.ok) return false;
+        const d = await r.json();
+        setAuthToken(d.token);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => {
+        setTimeout(() => (refreshInFlight = null), 0);
+      });
+  }
+  return refreshInFlight;
+}
+
+async function request<T>(endpoint: string, options: RequestInit = {}, retried = false): Promise<T> {
   const token = getAuthToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -26,7 +46,12 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const response = await fetch(`${API_BASE}${endpoint}`, {
     ...options,
     headers,
+    credentials: 'include',
   });
+
+  if (response.status === 401 && !retried && !endpoint.startsWith('/auth/')) {
+    if (await refreshSession()) return request<T>(endpoint, options, true);
+  }
 
   const data = await response.json().catch(() => ({}));
 
@@ -42,6 +67,53 @@ export const api = {
   register: (body: any) => request<any>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body: any) => request<any>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   getMe: () => request<any>('/auth/me'),
+  logout: () => request<any>('/auth/logout', { method: 'POST' }),
+  logoutAll: () => request<any>('/auth/logout-all', { method: 'POST' }),
+  requestOtp: (phone: string) => request<any>('/auth/otp/request', { method: 'POST', body: JSON.stringify({ phone }) }),
+  verifyOtp: (challengeId: string, code: string) =>
+    request<any>('/auth/otp/verify', { method: 'POST', body: JSON.stringify({ challengeId, code }) }),
+  requestPasswordReset: (phone: string) => request<any>('/auth/password/reset-request', { method: 'POST', body: JSON.stringify({ phone }) }),
+  resetPassword: (body: { challengeId: string; code: string; newPassword: string }) =>
+    request<any>('/auth/password/reset', { method: 'POST', body: JSON.stringify(body) }),
+  requestPinReset: (phone: string) => request<any>('/auth/pin/reset-request', { method: 'POST', body: JSON.stringify({ phone }) }),
+  resetPin: (body: { challengeId: string; code: string; newPin: string }) =>
+    request<any>('/auth/pin/reset', { method: 'POST', body: JSON.stringify(body) }),
+  getSessions: () => request<any[]>('/auth/sessions'),
+  revokeSession: (id: string) => request<any>(`/auth/sessions/${id}`, { method: 'DELETE' }),
+  requestAccountDeletion: (reason: string) =>
+    request<any>('/auth/account/deletion-request', { method: 'POST', body: JSON.stringify({ reason }) }),
+  getAccountDeletion: () => request<any>('/auth/account/deletion-request'),
+
+  // Preferences & consent
+  getNotificationPrefs: () => request<any>('/preferences/notifications'),
+  updateNotificationPrefs: (body: any) => request<any>('/preferences/notifications', { method: 'PUT', body: JSON.stringify(body) }),
+
+  // Dispatch & attendance
+  getLiveOffers: () => request<any[]>('/dispatch/my-live-offers'),
+  dispatchJob: (jobId: string) => request<any>(`/dispatch/jobs/${jobId}`, { method: 'POST' }),
+  getDispatchStatus: (jobId: string) => request<any>(`/dispatch/jobs/${jobId}`),
+  attendance: (bookingId: string, event: 'check-in' | 'check-out' | 'confirm-complete') =>
+    request<any>(`/attendance/bookings/${bookingId}/${event}`, { method: 'POST' }),
+  cancelBooking: (bookingId: string, reason: string) =>
+    request<any>(`/attendance/bookings/${bookingId}/cancel`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  generateJobDescription: (body: any) => request<any>('/jobs/generate-description', { method: 'POST', body: JSON.stringify(body) }),
+
+  // Support
+  createTicket: (body: any) => request<any>('/support/tickets', { method: 'POST', body: JSON.stringify(body) }),
+  getTickets: (status?: string) => request<any[]>(`/support/tickets${status ? `?status=${status}` : ''}`),
+  getTicket: (id: string) => request<any>(`/support/tickets/${id}`),
+  replyTicket: (id: string, message: string) =>
+    request<any>(`/support/tickets/${id}/messages`, { method: 'POST', body: JSON.stringify({ message }) }),
+  setTicketStatus: (id: string, status: string) =>
+    request<any>(`/support/tickets/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }),
+
+  // Super Admin
+  getSuperOverview: () => request<any>('/superadmin/overview'),
+  getSuperOperations: () => request<any>('/superadmin/operations'),
+  getSuperAnalytics: (period: string) => request<any>(`/superadmin/analytics?period=${period}`),
+  getSuperSettings: () => request<any>('/superadmin/settings'),
+  updateSuperSetting: (key: string, value: any) =>
+    request<any>(`/superadmin/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }),
 
   // Meta
   getSkills: () => request<any[]>('/meta/skills'),

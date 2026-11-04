@@ -69,8 +69,8 @@ export const Register: React.FC = () => {
       setError('Please provide a valid email address (e.g. yourname@gmail.com).');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
     if (password !== confirmPassword) {
@@ -319,7 +319,7 @@ export const Register: React.FC = () => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Min 6 characters"
+                  placeholder="Min 8 characters"
                   className="w-full pl-10 pr-10 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-blue focus:outline-none min-h-[44px]"
                 />
                 <Lock size={16} className="absolute left-3.5 top-3 text-slate-400" />

@@ -5,13 +5,18 @@ import {
   LogOut,
   PhoneCall,
   Shield,
-  User as UserIcon
+  User as UserIcon,
+  Moon,
+  Sun,
+  LifeBuoy,
+  Settings
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { closeSocket, getSocket } from '../lib/socket';
 
 export const Navbar: React.FC = () => {
   const { user, profile, logout } = useAuth();
@@ -30,6 +35,26 @@ export const Navbar: React.FC = () => {
       }).catch(() => {});
     }
   }, [user]);
+
+  // Realtime notification badge
+  useEffect(() => {
+    if (!user) return;
+    const s = getSocket();
+    const onNotif = (n: any) => {
+      setUnreadCount((c) => c + 1);
+      setNotifications((list) => [n, ...list].slice(0, 50));
+    };
+    s?.on('notification', onNotif);
+    return () => {
+      s?.off('notification', onNotif);
+    };
+  }, [user]);
+
+  const [dark, setDark] = useState(() => localStorage.getItem('workforce_theme') === 'dark');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('workforce_theme', dark ? 'dark' : 'light');
+  }, [dark]);
 
   const handleLangChange = (lang: string) => {
     i18n.changeLanguage(lang);
@@ -53,7 +78,7 @@ export const Navbar: React.FC = () => {
             <span className="text-xl font-bold tracking-tight text-white flex items-center gap-1.5">
               WORKFORCE
               <span className="text-[10px] uppercase font-semibold bg-emerald-500/20 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-500/30">
-                LIVE DB
+                BETA
               </span>
             </span>
             <span className="hidden sm:block text-[11px] text-slate-400 font-medium -mt-1">
@@ -110,7 +135,13 @@ export const Navbar: React.FC = () => {
               </>
             )}
 
-            {user.role === 'ADMIN' && (
+            {user.role === 'SUPER_ADMIN' && (
+              <Link to="/superadmin" className="text-amber-300 font-semibold hover:text-amber-200 transition">
+                Founder Centre
+              </Link>
+            )}
+            <Link to="/support" className="text-slate-200 hover:text-white transition flex items-center gap-1"><LifeBuoy size={14} />Support</Link>
+            {(user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && (
               <>
                 <Link to="/admin" className="text-amber-400 font-semibold hover:text-amber-300 transition flex items-center gap-1">
                   <Shield size={14} />
@@ -136,6 +167,14 @@ export const Navbar: React.FC = () => {
 
         {/* Right Section: Language, Notifications, User Menu */}
         <div className="flex items-center gap-3 sm:gap-4">
+          <button
+            onClick={() => setDark(!dark)}
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            data-testid="theme-toggle"
+            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-700 min-h-[44px] min-w-[44px] flex items-center justify-center"
+          >
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           {/* Language Switcher */}
           <div className="relative flex items-center bg-navy-700 rounded-lg p-1 text-xs border border-navy-600">
             <Globe size={14} className="text-slate-400 ml-1 mr-1" />
@@ -233,8 +272,12 @@ export const Navbar: React.FC = () => {
                   </span>
                 </div>
 
+                <Link to="/account" title="Account settings" className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-navy-700 min-h-[44px] min-w-[44px] flex items-center justify-center">
+                  <Settings size={18} />
+                </Link>
                 <button
                   onClick={() => {
+                    closeSocket();
                     logout();
                     navigate('/');
                   }}

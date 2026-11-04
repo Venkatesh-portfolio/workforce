@@ -371,6 +371,9 @@ async function seed() {
       const empId = employerMap.get(j.employer_name);
       const locId = locationMap.get(j.location);
       if (!empId || !locId) continue;
+      // Idempotent: skip if this demo job already exists for the employer
+      const exists = await client.query('SELECT 1 FROM jobs WHERE employer_id = $1 AND title = $2 LIMIT 1;', [empId, j.title]);
+      if (exists.rowCount) continue;
 
       const jobRes = await client.query(
         `INSERT INTO jobs (employer_id, title, category, description, location_id, workers_needed, workers_confirmed, date, start_time, end_time, wage, payment_frequency, min_experience, status)

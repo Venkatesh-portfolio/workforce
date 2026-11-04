@@ -2,6 +2,7 @@ import React from 'react';
 import { Outlet } from 'react-router-dom';
 import { Navbar } from '../Navbar';
 import { BottomNav } from './BottomNav';
+import { IncomingOfferAlert } from '../realtime/IncomingOfferAlert';
 import { Home, Search, Clock, User } from 'lucide-react';
 
 export const WorkerShell: React.FC = () => {
@@ -19,6 +20,7 @@ export const WorkerShell: React.FC = () => {
         <Outlet />
       </main>
       <BottomNav items={navItems} />
+      <IncomingOfferAlert />
     </div>
   );
 };

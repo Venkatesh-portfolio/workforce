@@ -52,7 +52,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
       const order = await api.createMembershipOrder();
 
       // 2. Simulate test payment callback with unique reference
-      const paymentRef = `TEST-REF-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const paymentRef = `DEMO-TEST-REF-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
       // 3. Verify on backend
       const updated = await api.verifyMembershipPayment({
@@ -61,7 +61,7 @@ export const MembershipModal: React.FC<MembershipModalProps> = ({
       });
 
       setMembership(updated);
-      setSuccess('PRO EMPLOYER MEMBERSHIP ACTIVATED! (Test sandbox simulated payment)');
+      setSuccess('DEMO MODE: Pro membership activated for testing only. No real payment was taken.');
       if (onSuccess) setTimeout(onSuccess, 1500);
     } catch (err: any) {
       setError(err.message || 'Membership upgrade failed.');

@@ -136,7 +136,7 @@ export const EmployerDashboard: React.FC = () => {
         api.getPayments().catch(() => []),
         api.getSkills().catch(() => []),
         api.getLocations().catch(() => []),
-        api.getCurrentMembership().catch(() => null),
+        api.getMembership().catch(() => null),
       ]);
 
       setWorkers(wRes);
@@ -1237,9 +1237,7 @@ export const EmployerDashboard: React.FC = () => {
       <MembershipModal
         isOpen={isMembershipModalOpen}
         onClose={() => setIsMembershipModalOpen(false)}
-        currentTier={currentMembership?.plan_type || 'FREE_EMPLOYER'}
-        role="EMPLOYER"
-        onUpgraded={() => {
+        onSuccess={() => {
           loadData();
           setActionSuccess('Membership tier upgraded successfully!');
         }}

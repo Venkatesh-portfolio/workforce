@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /worker
+Disallow: /employer
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /support
+Disallow: /account
+Disallow: /api/
+
+# Replace with your production domain before launch
+Sitemap: https://YOUR-DOMAIN/sitemap.xml
