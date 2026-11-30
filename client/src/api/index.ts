@@ -1,15 +1,24 @@
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+
+let authToken: string | null = null;
+type AuthTokenListener = (token: string | null) => void;
+const authTokenListeners = new Set<AuthTokenListener>();
 
 export function getAuthToken(): string | null {
-  return localStorage.getItem('workforce_token');
+  return authToken;
 }
 
-export function setAuthToken(token: string | null) {
-  if (token) {
-    localStorage.setItem('workforce_token', token);
-  } else {
-    localStorage.removeItem('workforce_token');
-  }
+export function setAuthToken(token: string | null): void {
+  if (authToken === token) return;
+  authToken = token;
+  authTokenListeners.forEach((listener) => listener(token));
+}
+
+export function subscribeAuthToken(listener: AuthTokenListener): () => void{
+  authTokenListeners.add(listener);
+  return () => {
+    authTokenListeners.delete(listener);
+  };
 }
 
 let refreshInFlight: Promise<boolean> | null = null;
@@ -19,12 +28,29 @@ export function refreshSession(): Promise<boolean> {
   if (!refreshInFlight) {
     refreshInFlight = fetch(`${API_BASE}/auth/refresh`, { method: 'POST', credentials: 'include' })
       .then(async (r) => {
-        if (!r.ok) return false;
-        const d = await r.json();
-        setAuthToken(d.token);
+        if (!r.ok) {
+          setAuthToken(null);
+          return false;
+        }
+
+        const data: unknown = await r.json();
+        if (
+          typeof data !== 'object' ||
+          data === null ||
+          !('token' in data) ||
+          typeof data.token !== 'string'
+        ) {
+          setAuthToken(null);
+          return false;
+        }
+
+        setAuthToken(data.token);
         return true;
       })
-      .catch(() => false)
+      .catch(() => {
+        setAuthToken(null);
+        return false;
+      })
       .finally(() => {
         setTimeout(() => (refreshInFlight = null), 0);
       });
